@@ -1,0 +1,340 @@
+<title>Scoreboard Color Picker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;700;800&display=swap">
+<style>
+/* Layout: controls on the left, the live scoreboard mock on the right; stacks on phones. One dark look on purpose: the image it previews is dark. */
+:root {
+  --ice: #0c0d0f;
+  --boards: #16171a;
+  --glass: #2a2c31;
+  --chalk: #eceef2;
+  --fog: #a3a8b3;
+  --good: #23a55a;
+  --bad: #f23f43;
+  --focus: #f2c14e;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+body { background: var(--ice); color: var(--chalk); font: 16px/1.5 var(--font-body); }
+.wrap { max-width: 1400px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 56px; display: flex; flex-direction: column; gap: 28px; }
+h1 { font: 800 clamp(40px, 6vw, 64px)/1 var(--font-display); margin: 0; letter-spacing: 0.01em; text-wrap: balance; }
+h2 { font: 600 22px/1.1 var(--font-display); margin: 0; }
+p { margin: 0; max-width: 64ch; }
+.lede { color: var(--fog); font-size: 17px; }
+.layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--boards); border: 1px solid var(--glass); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+label { font-weight: 600; }
+.hint { font-size: 14px; color: var(--fog); }
+select, input[type="text"] { font: 500 16px var(--font-data); color: var(--chalk); background: var(--ice); border: 1px solid var(--glass); border-radius: 6px; padding: 9px 10px; width: 100%; box-sizing: border-box; }
+select { font-family: var(--font-body); }
+.hexrow { display: flex; gap: 10px; align-items: center; }
+.swatch { flex: none; width: 40px; height: 40px; border-radius: 6px; border: 1px solid var(--glass); }
+select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.status { font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.status.ok { color: var(--good); }
+.status.no { color: var(--bad); }
+.status code { font-family: var(--font-data); color: var(--chalk); }
+button { font: 500 14px var(--font-body); color: var(--chalk); background: var(--glass); border: 0; border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+button:hover { background: #3a3d44; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.suggest { display: flex; flex-wrap: wrap; gap: 8px; }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; border: 1px solid #555; }
+.result { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--glass); padding-top: 18px; }
+.result code { font: 400 14px var(--font-data); background: var(--ice); border: 1px solid var(--glass); border-radius: 6px; padding: 10px; overflow-wrap: anywhere; user-select: all; }
+.stagebox { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.stage { width: 100%; overflow: hidden; border-radius: 6px; border: 1px solid var(--glass); }
+.mock { width: 1200px; transform-origin: 0 0; font-family: var(--font-data); }
+.roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 700px) { .roles { grid-template-columns: minmax(0, 1fr); } }
+.roles div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.roles ul { margin: 0; padding-left: 18px; color: var(--fog); font-size: 15px; }
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:12px">
+    <h1>Scoreboard Color Picker</h1>
+    <p class="lede">Starting in Season 92, game posts show a new scoreboard image. Pick your team and try two colors: one for the header and one for the accent. Everything except your team code is placeholder text showing where things go.</p>
+  </header>
+
+  <div class="layout">
+    <form class="panel" id="picker" novalidate>
+      <div class="field">
+        <label for="team">Team</label>
+        <select id="team"></select>
+      </div>
+
+      <div class="field">
+        <label for="header">Header color</label>
+        <div class="hexrow"><span class="swatch" id="header-swatch"></span><input type="text" id="header" spellcheck="false" autocomplete="off" maxlength="7" aria-describedby="header-status"></div>
+        <div class="status" id="header-status" aria-live="polite"></div>
+      </div>
+
+      <div class="field">
+        <label for="accent">Accent color</label>
+        <div class="hexrow"><span class="swatch" id="accent-swatch"></span><input type="text" id="accent" spellcheck="false" autocomplete="off" maxlength="7" aria-describedby="accent-status"></div>
+        <div class="status" id="accent-status" aria-live="polite"></div>
+      </div>
+
+      <div class="field">
+        <span class="hint">Quick picks from your team colors</span>
+        <div class="suggest" id="suggest"></div>
+      </div>
+
+      <div class="result">
+        <h2>Happy with it?</h2>
+        <p class="hint">Copy this line and send it to whoever runs the box score bot.</p>
+        <code id="result-line"></code>
+        <div style="display:flex;gap:10px;align-items:center"><button type="button" id="copy">Copy</button><span class="hint" id="copy-status" aria-live="polite"></span></div>
+      </div>
+    </form>
+
+    <div class="stagebox">
+      <div class="stage" id="stage"><div class="mock" id="mock"></div></div>
+      <p class="hint">A sample win. Names and numbers are placeholders; only the team code and the two colors are yours.</p>
+    </div>
+  </div>
+
+  <section class="roles" aria-label="What each color does">
+    <div><h2>Header color</h2><ul><li>Fills the band at the top behind the score.</li><li>Any color works. The scores switch to white or black, whichever reads on it.</li></ul></div>
+    <div><h2>Accent color</h2><ul><li>The line under the header, your star cards, your goals on the timeline, your stat bars and the game rating chips.</li><li>It has to stand out on the dark background, so very dark colors won't work. The checker suggests the closest one that does.</li></ul></div>
+  </section>
+</div>
+
+<script>
+const TEAMS = [{"id":"gbr-iihf","name":"Great Britain (IIHF)","abbr":"GBR","league":"IIHF","primary":"#0d247f","secondary":"#c60d25","header":"#0d247f","accent":"#c60d25"},{"id":"atl-inferno","name":"Atlanta Inferno","abbr":"ATL","league":"SHL","primary":"#be1e2d","secondary":"#f26522","header":"#be1e2d","accent":"#be1e2d"},{"id":"bap-platoon","name":"Baltimore Platoon","abbr":"BAP","league":"SHL","primary":"#08102c","secondary":"#6b1616","header":"#08102c","accent":"#9e4640"},{"id":"buf-stampede","name":"Buffalo Stampede","abbr":"BUF","league":"SHL","primary":"#164833","secondary":"#f6bf11","header":"#164833","accent":"#f6bf11"},{"id":"cgy-dragons","name":"Calgary Dragons","abbr":"CGY","league":"SHL","primary":"#a40000","secondary":"#797979","header":"#a40000","accent":"#ba261c"},{"id":"chi-syndicate","name":"Chicago Syndicate","abbr":"CHI","league":"SHL","primary":"#1a1a18","secondary":"#d9ad00","header":"#1a1a18","accent":"#d9ad00"},{"id":"cin-six","name":"Cincinnati Six","abbr":"CIN","league":"SHL","primary":"#dedede","secondary":"#c70f2e","header":"#dedede","accent":"#c70f2e"},{"id":"ham-steelhawks","name":"Hamilton Steelhawks","abbr":"HAM","league":"SHL","primary":"#243b50","secondary":"#bab9b9","header":"#243b50","accent":"#4b637a"},{"id":"mad-valkyries","name":"Madison Valkyries","abbr":"MAD","league":"SHL","primary":"#4b014b","secondary":"#008b8b","header":"#4b014b","accent":"#008b8b"},{"id":"man-rage","name":"Manhattan Rage","abbr":"MAN","league":"SHL","primary":"#97181b","secondary":"#1a1a18","header":"#97181b","accent":"#b03431"},{"id":"min-monarchs","name":"Minnesota Monarchs","abbr":"MIN","league":"SHL","primary":"#0e3b1e","secondary":"#322460","header":"#0e3b1e","accent":"#3e6a4a"},{"id":"mtl-patriotes","name":"Montreal Patriotes","abbr":"MTL","league":"SHL","primary":"#773141","secondary":"#ffb612","header":"#773141","accent":"#934a59"},{"id":"nsh-sound","name":"Nashville Sound","abbr":"NSH","league":"SHL","primary":"#062133","secondary":"#c32922","header":"#062133","accent":"#c32922"},{"id":"new-wolfpack","name":"New England Wolfpack","abbr":"NEW","league":"SHL","primary":"#008236","secondary":"#6d6e72","header":"#008236","accent":"#008236"},{"id":"nol-specters","name":"New Orleans Specters","abbr":"NOL","league":"SHL","primary":"#860efd","secondary":"#1a1a18","header":"#860efd","accent":"#860efd"},{"id":"phi-forge","name":"Philadelphia Forge","abbr":"PHI","league":"SHL","primary":"#e88900","secondary":"#a00400","header":"#e88900","accent":"#e88900"},{"id":"sfp-pride","name":"San Francisco Pride","abbr":"SFP","league":"SHL","primary":"#360854","secondary":"#d4af37","header":"#360854","accent":"#d4af37"},{"id":"sea-argonauts","name":"Seattle Argonauts","abbr":"SEA","league":"SHL","primary":"#192e58","secondary":"#c5942c","header":"#192e58","accent":"#c5942c"},{"id":"tbb-barracuda","name":"Tampa Bay Barracuda","abbr":"TBB","league":"SHL","primary":"#0ad2d2","secondary":"#f499c2","header":"#0ad2d2","accent":"#0ad2d2"},{"id":"tex-renegades","name":"Texas Renegades","abbr":"TEX","league":"SHL","primary":"#1a1a18","secondary":"#606060","header":"#1a1a18","accent":"#61615e"},{"id":"tor-north-stars","name":"Toronto North Stars","abbr":"TOR","league":"SHL","primary":"#2c4ca4","secondary":"#1c3168","header":"#2c4ca4","accent":"#395cb5"},{"id":"wpg-aurora","name":"Winnipeg Aurora","abbr":"WPG","league":"SHL","primary":"#0e2e2d","secondary":"#2ef9b4","header":"#0e2e2d","accent":"#2ef9b4"},{"id":"anc-armada","name":"Anchorage Armada","abbr":"ANC","league":"SMJHL","primary":"#848484","secondary":"#1e2d40","header":"#848484","accent":"#848484"},{"id":"car-kraken","name":"Carolina Kraken","abbr":"CAR","league":"SMJHL","primary":"#aa4b00","secondary":"#1a1a1a","header":"#aa4b00","accent":"#aa4b00"},{"id":"col-raptors","name":"Colorado Raptors","abbr":"COL","league":"SMJHL","primary":"#012e85","secondary":"#ddbe40","header":"#012e85","accent":"#ddbe40"},{"id":"det-falcons","name":"Detroit Falcons","abbr":"DET","league":"SMJHL","primary":"#d02128","secondary":"#000000","header":"#d02128","accent":"#d02128"},{"id":"kel-knights","name":"Kelowna Knights","abbr":"KEL","league":"SMJHL","primary":"#0b340b","secondary":"#e5d478","header":"#0b340b","accent":"#e5d478"},{"id":"nbb-battleborn","name":"Nevada Battleborn","abbr":"NBB","league":"SMJHL","primary":"#0c2046","secondary":"#c2ad6e","header":"#0c2046","accent":"#c2ad6e"},{"id":"ott-highlanders","name":"Ottawa Highlanders","abbr":"OTT","league":"SMJHL","primary":"#025d58","secondary":"#023284","header":"#025d58","accent":"#1d6c67"},{"id":"sdt-tidal","name":"San Diego Tidal","abbr":"SDT","league":"SMJHL","primary":"#ec6618","secondary":"#25b3b5","header":"#ec6618","accent":"#ec6618"},{"id":"stl-scarecrows","name":"St. Louis Scarecrows","abbr":"STL","league":"SMJHL","primary":"#eaaa00","secondary":"#660000","header":"#eaaa00","accent":"#eaaa00"},{"id":"tbw-walleye","name":"Thunder Bay Walleye","abbr":"TBW","league":"SMJHL","primary":"#2f0038","secondary":"#fbbc19","header":"#2f0038","accent":"#fbbc19"},{"id":"yum-malamutes","name":"Yukon Malamutes","abbr":"YUM","league":"SMJHL","primary":"#b1162c","secondary":"#366e9b","header":"#b1162c","accent":"#ba2333"}];
+const BG = '#121212';
+const N = { panel: '#1d1e21', rowAlt: '#18191b', border: '#2e3035', track: '#24262a', muted: '#a1a7b2', faint: '#676d77', opponent: '#8b8f98', opponentName: '#c9ccd1', neutralFill: '#4b4d55', dark: '#111214', win: '#23a55a' };
+const MIN_ACCENT = 3;
+
+const isHex = (v) => /^#[0-9a-f]{6}$/i.test(v);
+const normalize = (v) => { const s = v.trim().toLowerCase(); return /^[0-9a-f]{6}$/.test(s) ? '#' + s : s; };
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const lin = (c) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+const lum = (h) => { const [r, g, b] = rgb(h).map(lin); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const textOn = (fill) => (contrast('#ffffff', fill) >= contrast(N.dark, fill) ? '#ffffff' : N.dark);
+const blend = (h, a, bg) => '#' + rgb(h).map((c, i) => Math.round(c * a + rgb(bg)[i] * (1 - a)).toString(16).padStart(2, '0')).join('');
+const rgba = (h, a) => `rgba(${rgb(h).join(',')},${a})`;
+
+// OKLab lift at a fixed hue: the same search the bot uses to suggest a readable accent.
+function toOklab(h) {
+  const [r, g, b] = rgb(h).map(lin);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+const gam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055) * 255;
+function fromOklab([L, a, b]) {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [gam(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), gam(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), gam(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)];
+}
+const toHex = (c) => '#' + c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('');
+function atLightness(h, L) {
+  const [, a, b] = toOklab(h);
+  const hue = Math.atan2(b, a);
+  for (let c = Math.hypot(a, b); c >= 0; c -= 0.002) {
+    const x = fromOklab([L, c * Math.cos(hue), c * Math.sin(hue)]);
+    if (x.every((v) => v >= -0.5 && v <= 255.5)) return toHex(x);
+  }
+  return toHex(fromOklab([L, 0, 0]));
+}
+function closestReadable(h) {
+  const [start] = toOklab(h);
+  for (let L = start; L <= 1; L += 0.002) {
+    const c = L === start ? h : atLightness(h, L);
+    if (contrast(c, BG) >= MIN_ACCENT) return c;
+  }
+  return '#ffffff';
+}
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const t = (s, style) => `<div style="display:flex;white-space:nowrap;overflow:hidden;${style}">${esc(s)}</div>`;
+const row = (style, inner) => `<div style="display:flex;${style}">${inner}</div>`;
+
+function hero(abbr, fill, accent) {
+  const on = textOn(fill);
+  const soft = on === N.dark ? 'rgba(17,18,20,0.72)' : 'rgba(255,255,255,0.75)';
+  const side = (code, score, rec) => row('align-items:center;gap:22px',
+    row('flex-direction:column', t(code, `font-size:44px;font-weight:800;color:${on};letter-spacing:-1px`) + t(rec, `font-size:15px;color:${soft}`)) +
+    t(score, `font-size:96px;font-weight:800;color:${on};letter-spacing:-4px;line-height:1`));
+  const cell = (v, extra) => t(v, `width:54px;justify-content:center;font-size:15px;${extra}`);
+  const line = (code, vals) => row('', t(code, `width:70px;font-size:15px;font-weight:700;color:${on}`) + vals.map((v) => cell(v, `color:${on}`)).join(''));
+  const grid = row('flex-direction:column;gap:4px',
+    row('', t('', 'width:70px') + ['1ST', '2ND', '3RD'].map((p) => cell(p, `font-size:13px;color:${soft}`)).join('')) + line(abbr, [1, 2, 1]) + line('OPP', [1, 0, 1]));
+  return row(`width:100%;box-sizing:border-box;align-items:center;justify-content:space-between;padding:28px 32px;background:${fill};border-bottom:6px solid ${accent}`,
+    row('flex-direction:column;gap:10px',
+      row('align-items:center;gap:12px', t('WIN', `background:${N.win};color:${N.dark};font-weight:800;font-size:15px;padding:4px 12px;border-radius:999px`) + t('Final  vs Opponent Team Name', `font-size:16px;color:${soft}`)) +
+      row('align-items:center;gap:40px', side(abbr, 4, 'Your record') + t('–', `font-size:60px;color:${soft}`) + side('OPP', 2, 'Their record'))) + grid);
+}
+
+function section(title, inner, extra = '') {
+  return row(`flex-direction:column;width:100%;box-sizing:border-box;padding:22px 32px;${extra}`, (title ? t(title, 'font-size:22px;font-weight:700;color:#fff;margin-bottom:14px') : '') + inner);
+}
+
+function stars(abbr, accent) {
+  const card = (label, code, name, stat, ours) => row(`flex-direction:column;flex:1;min-width:0;background:${N.panel};border-radius:10px;padding:14px 18px;border-top:4px solid ${ours ? accent : N.neutralFill}`,
+    row('gap:8px', t(label, `font-size:14px;font-weight:700;color:${ours ? '#fff' : N.muted}`) + t(code, `font-size:14px;color:${N.muted}`)) +
+    t(name, 'font-size:22px;font-weight:700;color:#fff;margin-top:6px') + t(stat, `font-size:15px;color:${N.muted};margin-top:4px`));
+  return section('', row('gap:16px;width:100%',
+    card('1st star', abbr, 'Star Skater One', 'Goals, assists, rating', true) +
+    card('2nd star', abbr, 'Goalie One', 'Saves, save percentage', true) +
+    card('3rd star', 'OPP', 'Opponent Star', 'Goals, assists, rating', false)), 'padding-top:8px');
+}
+
+// The bot's spacing rule: goals seconds apart sit side by side instead of overlapping.
+function spread(ideal, width, dot) {
+  const right = ideal.reduce((p, x) => [...p, Math.max(x, p.length ? p[p.length - 1] + dot : 0)], []);
+  return right.reduceRight((p, x) => [Math.max(0, Math.min(x, p.length ? p[0] - dot : width - dot)), ...p], []);
+}
+
+function timeline(accent) {
+  const W = 362, DOT = 20;
+  const periods = [
+    ['1st period', [{ time: 312, ours: true, clock: '05:12', score: '1-0', who: 'Goalscorer One' }, { time: 880, ours: false, clock: '14:40', score: '1-1', who: 'Opponent Goalscorer' }]],
+    ['2nd period', [{ time: 483, ours: true, clock: '08:03', score: '2-1', who: 'Goalscorer Two', tag: 'PP' }, { time: 500, ours: true, clock: '08:20', score: '3-1', who: 'Goalscorer One' }]],
+    ['3rd period', [{ time: 705, ours: false, clock: '11:45', score: '3-2', who: 'Opponent Goalscorer' }, { time: 1142, ours: true, clock: '19:02', score: '4-2', who: 'Goalscorer Three' }]],
+  ];
+  const cols = periods.map(([name, goals]) => {
+    const lefts = spread(goals.map((g) => Math.round((g.time / 1200) * (W - DOT))), W, DOT);
+    const dots = goals.map((g, i) => `<div style="position:absolute;top:5px;left:${lefts[i]}px;width:${DOT}px;height:${DOT}px;box-sizing:border-box;border-radius:10px;background:${g.ours ? accent : N.opponent};border:3px solid ${BG}"></div>`).join('');
+    const track = `<div style="position:relative;width:${W}px;height:30px;margin-bottom:14px"><div style="position:absolute;top:14px;left:0;width:${W}px;height:2px;background:${N.border}"></div>${dots}</div>`;
+    const entries = goals.map((g) => row(`flex-direction:column;margin-bottom:12px;padding-left:10px;border-left:3px solid ${g.ours ? accent : N.neutralFill}`,
+      row('gap:10px;align-items:center', t(g.clock, `font-size:13px;color:${N.muted}`) + t(g.score, `font-size:13px;font-weight:700;color:${g.ours ? '#fff' : N.muted}`) +
+        (g.tag ? t(g.tag, `font-size:12px;color:#fff;background:${N.neutralFill};padding:0 6px;border-radius:4px`) : '')) +
+      t(g.who, `font-size:17px;color:${g.ours ? '#fff' : N.opponentName};font-weight:${g.ours ? 700 : 400}`) +
+      t('Assist One, Assist Two', `font-size:13px;color:${N.muted}`))).join('');
+    return row(`flex-direction:column;width:${W}px`, t(name, `font-size:14px;color:${N.muted};margin-bottom:10px`) + track + entries);
+  }).join('');
+  return section('How it happened', row('gap:24px;width:100%', cols), 'padding-top:8px');
+}
+
+function comparison(abbr, accent) {
+  // [label, us, them, us shown, them shown, bars are rates]
+  const rows = [['Shots', 34, 27], ['Shot attempts', 61, 52], ['High-danger (SQ3+SQ4)', 14, 9], ['Faceoff %', 53, 47], ['Hits', 22, 18], ['Power play', 1 / 3, 0, '1/3', '0/2', true]];
+  const bar = (f, color, right) => row(`width:380px;height:12px;border-radius:6px;background:${N.track};justify-content:${right ? 'flex-end' : 'flex-start'}`, `<div style="width:${Math.round(f * 380)}px;height:12px;border-radius:6px;background:${color}"></div>`);
+  const lines = rows.map(([label, us, them, usShown, themShown, rate]) => {
+    const [fu, ft] = rate ? [us, them] : [us / (us + them), them / (us + them)];
+    return row('align-items:center;width:100%;margin-bottom:12px',
+      t(usShown ?? us, `width:70px;font-size:18px;font-weight:${fu > ft ? 700 : 400};color:${fu > ft ? '#fff' : N.muted}`) + bar(fu, accent, true) +
+      t(label, `width:236px;justify-content:center;font-size:14px;color:${N.muted}`) + bar(ft, N.opponent, false) +
+      t(themShown ?? them, `width:70px;justify-content:flex-end;font-size:18px;font-weight:${ft > fu ? 700 : 400};color:${ft > fu ? '#fff' : N.muted}`));
+  }).join('');
+  return section('Team comparison', row('justify-content:space-between;width:100%;margin-bottom:10px', t(abbr, 'font-size:15px;font-weight:700;color:#fff') + t('OPP', `font-size:15px;font-weight:700;color:${N.muted}`)) + lines);
+}
+
+function chip(gr, accent) {
+  const a = 0.15 + Math.max(0.1, Math.min(1, (gr - 50) / 45)) * 0.6;
+  return t(gr, `width:46px;justify-content:center;padding:3px 0;border-radius:6px;font-size:15px;font-weight:700;color:${textOn(blend(accent, a, BG))};background:${rgba(accent, a)}`);
+}
+
+function skaters(accent) {
+  const cols = ['G', 'A', 'P', '+/-', 'SOG', 'HIT', 'BS', 'TOI'];
+  const data = [['Skater One', 92, [2, 1, 3, '+2', 5, 1, 0, '21:14']], ['Skater Two', 84, [1, 1, 2, '+1', 3, 2, 1, '19:40']], ['Skater Three', 76, [1, 0, 1, '+1', 2, 4, 2, '18:02']], ['Skater Four', 68, [0, 2, 2, 0, 1, 3, 1, '22:31']], ['Skater Five', 59, [0, 0, 0, -1, 2, 1, 3, '17:48']], ['Skater Six', 52, [0, 0, 0, -1, 0, 2, 0, '15:09']]];
+  const head = row(`width:100%;box-sizing:border-box;padding:0 12px 8px;border-bottom:1px solid ${N.border};margin-bottom:4px`,
+    t('', 'width:260px') + t('GR', `width:70px;justify-content:center;font-size:14px;color:${N.muted}`) + cols.map((c) => t(c, `width:90px;justify-content:center;font-size:14px;color:${N.muted}`)).join(''));
+  const body = data.map(([who, gr, vals], i) => row(`align-items:center;width:100%;box-sizing:border-box;padding:6px 12px;background:${i % 2 ? N.rowAlt : 'transparent'}`,
+    t(who, `width:260px;font-size:17px;color:#fff;font-weight:${vals[2] > 0 ? 700 : 400}`) + row('width:70px;justify-content:center', chip(gr, accent)) +
+    vals.map((v, j) => t(v, `width:90px;justify-content:center;font-size:16px;color:${j < 3 && v === 0 ? N.faint : '#fff'};font-weight:${j < 3 && v > 0 ? 700 : 400}`)).join(''))).join('');
+  return section('Your Team Name skaters', head + body);
+}
+
+const $ = (id) => document.getElementById(id);
+const state = { team: TEAMS[0], header: TEAMS[0].header, accent: TEAMS[0].accent };
+
+function fitStage() {
+  const scale = $('stage').clientWidth / 1200;
+  $('mock').style.transform = `scale(${scale})`;
+  $('stage').style.height = `${$('mock').offsetHeight * scale}px`;
+}
+
+function renderMock() {
+  // While a field holds a half-typed value, the mock keeps the team's suggestion for it.
+  const header = isHex(state.header) ? state.header : state.team.header;
+  const accent = isHex(state.accent) ? state.accent : state.team.accent;
+  $('mock').innerHTML = row(`flex-direction:column;width:1200px;background:${BG};padding-bottom:12px`,
+    hero(state.team.abbr, header, accent) + stars(state.team.abbr, accent) + timeline(accent) + comparison(state.team.abbr, accent) + skaters(accent));
+  fitStage();
+}
+
+function setStatus(el, cls, html) { el.className = 'status ' + cls; el.innerHTML = html; }
+
+function checkHeader() {
+  const v = state.header;
+  $('header-swatch').style.background = isHex(v) ? v : 'transparent';
+  if (!isHex(v)) return setStatus($('header-status'), 'no', 'Enter a color as #rrggbb, for example #be1e2d.');
+  return setStatus($('header-status'), 'ok', `Works. Scores show in ${textOn(v) === '#ffffff' ? 'white' : 'black'}.`);
+}
+
+function checkAccent() {
+  const v = state.accent;
+  $('accent-swatch').style.background = isHex(v) ? v : 'transparent';
+  if (!isHex(v)) return setStatus($('accent-status'), 'no', 'Enter a color as #rrggbb, for example #f26522.');
+  const ratio = contrast(v, BG);
+  if (ratio >= MIN_ACCENT) return setStatus($('accent-status'), 'ok', `Stands out on the dark background (${ratio.toFixed(1)}:1).`);
+  const fix = closestReadable(v);
+  setStatus($('accent-status'), 'no', `Too dark to stand out (${ratio.toFixed(1)}:1, needs 3:1). The closest that works is <code>${fix}</code>. <button type="button" id="use-fix">Use it</button>`);
+  $('use-fix').addEventListener('click', () => { state.accent = fix; $('accent').value = fix; update(); });
+}
+
+function accentOk() { return isHex(state.accent) && contrast(state.accent, BG) >= MIN_ACCENT; }
+
+function updateResult() {
+  const ok = isHex(state.header) && accentOk();
+  $('result-line').textContent = ok ? `${state.team.name} (${state.team.abbr}): header ${state.header}, accent ${state.accent}` : 'Fix the colors above to get your line.';
+  $('copy').disabled = !ok;
+  $('copy-status').textContent = '';
+}
+
+function update() { checkHeader(); checkAccent(); updateResult(); renderMock(); }
+
+function renderQuickPicks() {
+  const { primary, secondary, header, accent } = state.team;
+  const picks = [['Our suggestion', header, accent], ['Primary header', primary, null], ['Secondary header', secondary, null], ['Primary accent', null, primary], ['Secondary accent', null, secondary]];
+  $('suggest').innerHTML = picks.map(([label, h, a], i) => `<button type="button" data-i="${i}"><span class="dot" style="background:${h ?? a}"></span>${label}</button>`).join('');
+  $('suggest').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    const [, h, a] = picks[Number(b.dataset.i)];
+    if (h) { state.header = h; $('header').value = h; }
+    if (a) { state.accent = a; $('accent').value = a; }
+    update();
+  }));
+}
+
+function chooseTeam(id) {
+  state.team = TEAMS.find((x) => x.id === id);
+  state.header = state.team.header;
+  state.accent = state.team.accent;
+  $('header').value = state.header;
+  $('accent').value = state.accent;
+  renderQuickPicks();
+  update();
+}
+
+const leagues = [...new Set(TEAMS.map((x) => x.league))];
+$('team').innerHTML = leagues.map((lg) => `<optgroup label="${lg}">${TEAMS.filter((x) => x.league === lg).map((x) => `<option value="${x.id}">${esc(x.name)} (${x.abbr})</option>`).join('')}</optgroup>`).join('');
+$('team').addEventListener('change', (e) => chooseTeam(e.target.value));
+$('header').addEventListener('input', (e) => { state.header = normalize(e.target.value); update(); });
+$('accent').addEventListener('input', (e) => { state.accent = normalize(e.target.value); update(); });
+$('picker').addEventListener('submit', (e) => e.preventDefault());
+$('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('result-line').textContent);
+    $('copy-status').textContent = 'Copied';
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents($('result-line'));
+    const sel = getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    $('copy-status').textContent = 'Selected. Press Ctrl+C or Cmd+C to copy.';
+  }
+});
+new ResizeObserver(fitStage).observe($('stage'));
+chooseTeam($('team').value);
+</script>
