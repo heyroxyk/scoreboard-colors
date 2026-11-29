@@ -32,7 +32,11 @@ label { font-weight: 600; }
 select, input[type="text"] { font: 500 16px var(--font-data); color: var(--chalk); background: var(--ice); border: 1px solid var(--glass); border-radius: 6px; padding: 9px 10px; width: 100%; box-sizing: border-box; }
 select { font-family: var(--font-body); }
 .hexrow { display: flex; gap: 10px; align-items: center; }
-.swatch { flex: none; width: 40px; height: 40px; border-radius: 6px; border: 1px solid var(--glass); }
+.swatch { flex: none; position: relative; width: 40px; height: 40px; border-radius: 6px; border: 1px solid var(--glass); cursor: pointer; }
+.swatch:hover { border-color: var(--fog); }
+.swatch:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* The native color input sits invisibly over the swatch, so a click opens the browser's own color wheel. */
+.swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; cursor: pointer; }
 select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .status { font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .status.ok { color: var(--good); }
@@ -57,7 +61,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 <div class="wrap">
   <header style="display:flex;flex-direction:column;gap:12px">
     <h1>Scoreboard Color Picker</h1>
-    <p class="lede">Starting in Season 92, game posts show a new scoreboard image. Pick your team and try two colors: one for the header and one for the accent. Everything except your team code is placeholder text showing where things go.</p>
+    <p class="lede">Starting in Season 92, game posts show a new scoreboard image. Pick your team and try two colors: one for the header and one for the accent. Type a hex code, or click a swatch to choose from a color wheel. Everything except your team code is placeholder text showing where things go.</p>
   </header>
 
   <div class="layout">
@@ -69,13 +73,13 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
       <div class="field">
         <label for="header">Header color</label>
-        <div class="hexrow"><span class="swatch" id="header-swatch"></span><input type="text" id="header" spellcheck="false" autocomplete="off" maxlength="7" aria-describedby="header-status"></div>
+        <div class="hexrow"><span class="swatch" id="header-swatch" title="Choose from a color wheel"><input type="color" id="header-wheel" aria-label="Choose header color from a color wheel"></span><input type="text" id="header" spellcheck="false" autocomplete="off" maxlength="7" aria-describedby="header-status"></div>
         <div class="status" id="header-status" aria-live="polite"></div>
       </div>
 
       <div class="field">
         <label for="accent">Accent color</label>
-        <div class="hexrow"><span class="swatch" id="accent-swatch"></span><input type="text" id="accent" spellcheck="false" autocomplete="off" maxlength="7" aria-describedby="accent-status"></div>
+        <div class="hexrow"><span class="swatch" id="accent-swatch" title="Choose from a color wheel"><input type="color" id="accent-wheel" aria-label="Choose accent color from a color wheel"></span><input type="text" id="accent" spellcheck="false" autocomplete="off" maxlength="7" aria-describedby="accent-status"></div>
         <div class="status" id="accent-status" aria-live="polite"></div>
       </div>
 
@@ -86,7 +90,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
       <div class="result">
         <h2>Happy with it?</h2>
-        <p class="hint">Copy this line and send it to whoever runs the box score bot.</p>
+        <p class="hint">Copy this line and send it to whoever runs the box score bot. Send it as-is: the bot reads it directly to set your colors.</p>
         <code id="result-line"></code>
         <div style="display:flex;gap:10px;align-items:center"><button type="button" id="copy">Copy</button><span class="hint" id="copy-status" aria-live="polite"></span></div>
       </div>
@@ -268,6 +272,7 @@ function setStatus(el, cls, html) { el.className = 'status ' + cls; el.innerHTML
 function checkHeader() {
   const v = state.header;
   $('header-swatch').style.background = isHex(v) ? v : 'transparent';
+  if (isHex(v)) $('header-wheel').value = v;
   if (!isHex(v)) return setStatus($('header-status'), 'no', 'Enter a color as #rrggbb, for example #be1e2d.');
   return setStatus($('header-status'), 'ok', `Works. Scores show in ${textOn(v) === '#ffffff' ? 'white' : 'black'}.`);
 }
@@ -275,6 +280,7 @@ function checkHeader() {
 function checkAccent() {
   const v = state.accent;
   $('accent-swatch').style.background = isHex(v) ? v : 'transparent';
+  if (isHex(v)) $('accent-wheel').value = v;
   if (!isHex(v)) return setStatus($('accent-status'), 'no', 'Enter a color as #rrggbb, for example #f26522.');
   const ratio = contrast(v, BG);
   if (ratio >= MIN_ACCENT) return setStatus($('accent-status'), 'ok', `Stands out on the dark background (${ratio.toFixed(1)}:1).`);
@@ -287,7 +293,7 @@ function accentOk() { return isHex(state.accent) && contrast(state.accent, BG) >
 
 function updateResult() {
   const ok = isHex(state.header) && accentOk();
-  $('result-line').textContent = ok ? `${state.team.name} (${state.team.abbr}): header ${state.header}, accent ${state.accent}` : 'Fix the colors above to get your line.';
+  $('result-line').textContent = ok ? `${state.team.name} (${state.team.abbr}) [${state.team.id}]: header ${state.header}, accent ${state.accent}` : 'Fix the colors above to get your line.';
   $('copy').disabled = !ok;
   $('copy-status').textContent = '';
 }
@@ -321,6 +327,9 @@ $('team').innerHTML = leagues.map((lg) => `<optgroup label="${lg}">${TEAMS.filte
 $('team').addEventListener('change', (e) => chooseTeam(e.target.value));
 $('header').addEventListener('input', (e) => { state.header = normalize(e.target.value); update(); });
 $('accent').addEventListener('input', (e) => { state.accent = normalize(e.target.value); update(); });
+// The wheel fires "input" continuously while dragging, so the mock follows along live.
+$('header-wheel').addEventListener('input', (e) => { state.header = e.target.value; $('header').value = state.header; update(); });
+$('accent-wheel').addEventListener('input', (e) => { state.accent = e.target.value; $('accent').value = state.accent; update(); });
 $('picker').addEventListener('submit', (e) => e.preventDefault());
 $('copy').addEventListener('click', async () => {
   try {
