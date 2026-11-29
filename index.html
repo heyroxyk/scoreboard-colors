@@ -48,7 +48,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .suggest { display: flex; flex-wrap: wrap; gap: 8px; }
 .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; border: 1px solid #555; }
 .result { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--glass); padding-top: 18px; }
-.result code { font: 400 14px var(--font-data); background: var(--ice); border: 1px solid var(--glass); border-radius: 6px; padding: 10px; overflow-wrap: anywhere; user-select: all; }
+.cta { align-self: flex-start; font: 600 16px var(--font-body); color: #121212; background: var(--chalk); border-radius: 6px; padding: 10px 16px; text-decoration: none; }
+.cta:hover { background: #ffffff; }
+.cta:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cta[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 .stagebox { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .stage { width: 100%; overflow: hidden; border-radius: 6px; border: 1px solid var(--glass); }
 .mock { width: 1200px; transform-origin: 0 0; font-family: var(--font-data); }
@@ -92,8 +95,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
       <div class="result">
         <h2>Happy with it?</h2>
         <p class="hint" id="result-hint"></p>
-        <code id="result-line"></code>
-        <div style="display:flex;gap:10px;align-items:center"><button type="button" id="copy">Copy</button><span class="hint" id="copy-status" aria-live="polite"></span></div>
+        <a class="cta" id="continue" target="_blank" rel="noopener"></a>
       </div>
     </form>
 
@@ -293,19 +295,42 @@ function checkAccent() {
 
 function accentOk() { return isHex(state.accent) && contrast(state.accent, BG) >= MIN_ACCENT; }
 
+// The sign-up form lives on Roxy's Google account. Prefill values must match its choices
+// exactly, including the team label "<name> (<league>)" and the purpose wording.
+const FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSeD6xJHmV178HrmhdkKgyqsC2WGoagAO1qbgYh6CiHuQ54CUQ/viewform';
+const FORM_FIELDS = {
+  team: 'entry.1824365808',
+  purpose: 'entry.1154617921',
+  signUp: { header: 'entry.1582933140', accent: 'entry.391482663' },
+  update: { header: 'entry.2096639085', accent: 'entry.244700856' },
+};
+const PURPOSE = { signUp: 'Sign my team up for box scores', update: 'Change my team’s colors or webhook' };
+
+function formLink() {
+  const { name, league, id } = state.team;
+  const path = id ? 'update' : 'signUp';
+  const params = new URLSearchParams({ usp: 'pp_url', [FORM_FIELDS.team]: `${name} (${league})`, [FORM_FIELDS.purpose]: PURPOSE[path] });
+  params.set(FORM_FIELDS[path].header, state.header);
+  params.set(FORM_FIELDS[path].accent, state.accent);
+  return `${FORM_URL}?${params}`;
+}
+
 function updateResult() {
   const ok = isHex(state.header) && accentOk();
-  const { name, abbr, league, id } = state.team;
-  // Only set-up teams have a watcher id. The bracketed id is what the bot's apply-colors script keys on,
-  // so a new team's line deliberately has none and goes in with its sign-up instead.
-  const line = id ? `${name} (${abbr}) [${id}]: header ${state.header}, accent ${state.accent}`
-    : `${name} (${abbr}, ${league}), new sign-up: header ${state.header}, accent ${state.accent}`;
-  $('result-line').textContent = ok ? line : 'Fix the colors above to get your line.';
-  $('result-hint').textContent = id
-    ? 'Copy this line and send it in as-is. The bot reads it directly to set your colors.'
-    : 'Your team doesn’t have box scores yet. Copy this line and include it when you sign up, and your posts will start with these colors.';
-  $('copy').disabled = !ok;
-  $('copy-status').textContent = '';
+  const link = $('continue');
+  link.textContent = state.team.id ? 'Save these colors' : 'Sign up with these colors';
+  $('result-hint').textContent = !ok
+    ? 'Fix the colors above first.'
+    : state.team.id
+      ? 'This opens the box score form with your team and colors filled in. Add your Discord username and submit.'
+      : 'This opens the box score sign-up form with your team and colors filled in. Add your Discord username and webhook, then submit.';
+  if (ok) {
+    link.href = formLink();
+    link.removeAttribute('aria-disabled');
+  } else {
+    link.removeAttribute('href');
+    link.setAttribute('aria-disabled', 'true');
+  }
 }
 
 function update() { checkHeader(); checkAccent(); updateResult(); renderMock(); }
@@ -349,19 +374,6 @@ $('accent').addEventListener('input', (e) => { state.accent = normalize(e.target
 $('header-wheel').addEventListener('input', (e) => { state.header = e.target.value; $('header').value = state.header; update(); });
 $('accent-wheel').addEventListener('input', (e) => { state.accent = e.target.value; $('accent').value = state.accent; update(); });
 $('picker').addEventListener('submit', (e) => e.preventDefault());
-$('copy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText($('result-line').textContent);
-    $('copy-status').textContent = 'Copied';
-  } catch {
-    const range = document.createRange();
-    range.selectNodeContents($('result-line'));
-    const sel = getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-    $('copy-status').textContent = 'Selected. Press Ctrl+C or Cmd+C to copy.';
-  }
-});
 new ResizeObserver(fitStage).observe($('stage'));
 chooseTeam($('team').value);
 </script>

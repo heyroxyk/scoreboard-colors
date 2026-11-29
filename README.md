@@ -4,4 +4,4 @@ A picker for choosing your team's colors on the SHL box score image. Pick your t
 
 Open it at https://heyroxyk.github.io/scoreboard-colors/
 
-When you like what you see, use the copy button and send the line it gives you, unchanged. The bracketed part tells the bot which team it is for.
+When you like what you see, the button at the bottom opens the box score form with your team and colors filled in. Add your Discord username (and your webhook if you're signing up) and submit.
