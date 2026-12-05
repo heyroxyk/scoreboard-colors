@@ -1,3 +1,5 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scoreboard Color Picker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;700;800&display=swap">
@@ -29,15 +31,32 @@ p { margin: 0; max-width: 64ch; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 label { font-weight: 600; }
 .hint { font-size: 14px; color: var(--fog); }
-select, input[type="text"] { font: 500 16px var(--font-data); color: var(--chalk); background: var(--ice); border: 1px solid var(--glass); border-radius: 6px; padding: 9px 10px; width: 100%; box-sizing: border-box; }
-select { font-family: var(--font-body); }
+input[type="text"] { font: 500 16px var(--font-data); color: var(--chalk); background: var(--ice); border: 1px solid var(--glass); border-radius: 6px; padding: 9px 10px; width: 100%; box-sizing: border-box; }
+/* Team search: a text box that filters a list of teams grouped by league. */
+.combo { position: relative; }
+.combo input[type="text"] { font-family: var(--font-body); padding-right: 44px; }
+.combo-toggle { position: absolute; top: 1px; right: 1px; bottom: 1px; width: 42px; padding: 0; background: transparent; border-radius: 0 5px 5px 0; color: var(--fog); }
+.combo-toggle:hover { background: var(--glass); color: var(--chalk); }
+.combo-toggle svg { display: block; margin: auto; transition: transform 120ms; }
+.combo-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.listbox { position: absolute; z-index: 10; left: 0; right: 0; top: calc(100% + 4px); max-height: min(340px, 55vh); overflow-y: auto; overscroll-behavior: contain; background: var(--boards); border: 1px solid var(--fog); border-radius: 6px; padding: 4px 0; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6); }
+.listbox[hidden] { display: none; }
+.group-label { padding: 10px 12px 4px; font-size: 13px; font-weight: 600; color: var(--fog); }
+.option { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; cursor: pointer; }
+.option .abbr { font-family: var(--font-data); font-size: 14px; color: var(--fog); }
+.option[aria-selected="true"] { font-weight: 600; box-shadow: inset 4px 0 0 var(--focus); }
+.option:hover { background: #202227; }
+.option.active { background: var(--glass); outline: 2px solid var(--focus); outline-offset: -2px; }
+.empty { padding: 10px 12px; color: var(--fog); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .combo-toggle svg { transition: none; } }
 .hexrow { display: flex; gap: 10px; align-items: center; }
 .swatch { flex: none; position: relative; width: 40px; height: 40px; border-radius: 6px; border: 1px solid var(--glass); cursor: pointer; }
 .swatch:hover { border-color: var(--fog); }
 .swatch:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* The native color input sits invisibly over the swatch, so a click opens the browser's own color wheel. */
 .swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; cursor: pointer; }
-select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+input:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .status { font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .status.ok { color: var(--good); }
 .status.no { color: var(--bad); }
@@ -71,7 +90,13 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
     <form class="panel" id="picker" novalidate>
       <div class="field">
         <label for="team">Team</label>
-        <select id="team"></select>
+        <div class="combo" id="team-combo">
+          <input type="text" id="team" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="team-list" aria-describedby="team-help" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+          <button type="button" class="combo-toggle" id="team-toggle" tabindex="-1" aria-label="Show all teams" aria-controls="team-list" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div class="listbox" id="team-list" role="listbox" aria-label="Teams" hidden></div>
+        </div>
+        <span class="sr-only" id="team-help">Type a team name, city or abbreviation, then use the arrow keys and Enter to pick.</span>
+        <span class="sr-only" id="team-count" aria-live="polite"></span>
         <div class="hint" id="team-status" aria-live="polite"></div>
       </div>
 
@@ -254,7 +279,7 @@ function skaters(accent) {
 }
 
 const $ = (id) => document.getElementById(id);
-const state = { team: TEAMS[0], header: TEAMS[0].header, accent: TEAMS[0].accent };
+const state = { team: null, header: '', accent: '' };
 
 function fitStage() {
   const scale = $('stage').clientWidth / 1200;
@@ -360,14 +385,104 @@ function chooseTeam(key) {
   update();
 }
 
+// Team search. The list keeps the league groups, with signed-up teams first in
+// each, and typing narrows it. Follows the WAI-ARIA combobox pattern: focus stays
+// in the text box and aria-activedescendant points at the highlighted team.
 const LEAGUE_ORDER = ['SHL', 'SMJHL', 'IIHF', 'WJC'];
-const option = (x) => `<option value="${x.key}">${esc(x.name)} (${x.abbr})</option>`;
-const group = (label, teams) => (teams.length ? `<optgroup label="${label}">${teams.map(option).join('')}</optgroup>` : '');
-$('team').innerHTML = LEAGUE_ORDER.map((lg) => {
-  const inLeague = TEAMS.filter((x) => x.league === lg);
-  return group(`${lg}: box scores on`, inLeague.filter((x) => x.id)) + group(`${lg}: not signed up yet`, inLeague.filter((x) => !x.id));
-}).join('');
-$('team').addEventListener('change', (e) => chooseTeam(e.target.value));
+const TEAM_GROUPS = LEAGUE_ORDER.flatMap((lg) => [true, false].map((isOn) => ({
+  label: `${lg}: ${isOn ? 'box scores on' : 'not signed up yet'}`,
+  teams: TEAMS.filter((x) => x.league === lg && Boolean(x.id) === isOn),
+}))).filter((g) => g.teams.length);
+const teamLabel = (x) => `${x.name} (${x.abbr})`;
+// Accents folded away so "quebec" finds "Québec"; the name carries the city.
+const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// Each typed word must start a word of the team's name, code or league, so
+// "tam" finds Tampa Bay and not Buffalo Stampede.
+const searchWords = new Map(TEAMS.map((x) => [x.key, fold(`${x.name} ${x.abbr} ${x.league}`).split(/[^a-z0-9]+/)]));
+const matchesQuery = (x, words) => words.every((w) => searchWords.get(x.key).some((word) => word.startsWith(w)));
+const combo = { isOpen: false, visible: [], active: -1 };
+
+function renderTeamList(query) {
+  const words = fold(query).split(/[^a-z0-9]+/).filter(Boolean);
+  const groups = TEAM_GROUPS.map((g) => ({ ...g, teams: g.teams.filter((x) => matchesQuery(x, words)) })).filter((g) => g.teams.length);
+  combo.visible = groups.flatMap((g) => g.teams);
+  const option = (x) => `<div role="option" class="option" id="team-opt-${x.key}" data-key="${x.key}" aria-selected="${x === state.team}"><span>${esc(x.name)}</span><span class="abbr">${x.abbr}</span></div>`;
+  $('team-list').innerHTML = groups.length
+    ? groups.map((g, i) => `<div role="group" aria-labelledby="team-group-${i}"><div class="group-label" id="team-group-${i}">${g.label}</div>${g.teams.map(option).join('')}</div>`).join('')
+    : `<div class="empty">No team matches \u201c${esc(query.trim())}\u201d. Try a city or a three-letter code.</div>`;
+  $('team-count').textContent = combo.visible.length === 1 ? '1 team' : combo.visible.length ? `${combo.visible.length} teams` : 'No matching teams';
+}
+
+function setActive(index) {
+  combo.active = index;
+  $('team-list').querySelector('.option.active')?.classList.remove('active');
+  const team = combo.visible[index];
+  if (!team) { $('team').removeAttribute('aria-activedescendant'); return; }
+  const el = $(`team-opt-${team.key}`);
+  el.classList.add('active');
+  el.scrollIntoView({ block: 'nearest' });
+  $('team').setAttribute('aria-activedescendant', el.id);
+}
+
+function setExpanded(isOpen) {
+  combo.isOpen = isOpen;
+  $('team-list').hidden = !isOpen;
+  $('team').setAttribute('aria-expanded', String(isOpen));
+  $('team-toggle').setAttribute('aria-expanded', String(isOpen));
+}
+
+// An empty query lists every team with the current one highlighted; a typed
+// query highlights the first match, so Enter takes it.
+function openTeamList(query) {
+  renderTeamList(query);
+  setExpanded(true);
+  setActive(query.trim() ? 0 : Math.max(0, combo.visible.indexOf(state.team)));
+}
+
+function closeTeamList() {
+  setExpanded(false);
+  setActive(-1);
+  $('team').value = teamLabel(state.team);
+}
+
+function pickTeam(key) {
+  if (key !== state.team?.key) chooseTeam(key);
+  closeTeamList();
+}
+
+function onTeamKey(e) {
+  const last = combo.visible.length - 1;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!combo.isOpen) return openTeamList('');
+    setActive(e.key === 'ArrowDown' ? Math.min(combo.active + 1, last) : Math.max(combo.active - 1, 0));
+  } else if (e.key === 'Enter' && combo.isOpen && combo.visible[combo.active]) {
+    e.preventDefault();
+    pickTeam(combo.visible[combo.active].key);
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    closeTeamList();
+  } else if (e.key === 'Tab' && combo.isOpen) {
+    closeTeamList();
+  }
+}
+
+$('team').addEventListener('input', (e) => openTeamList(e.target.value));
+$('team').addEventListener('keydown', onTeamKey);
+$('team').addEventListener('focus', (e) => e.target.select());
+$('team').addEventListener('click', () => { if (!combo.isOpen) openTeamList(''); });
+// mousedown on the list or toggle would move focus out of the text box and close the list before the click lands.
+['team-list', 'team-toggle'].forEach((id) => $(id).addEventListener('mousedown', (e) => e.preventDefault()));
+$('team-list').addEventListener('click', (e) => {
+  const opt = e.target.closest('[role="option"]');
+  if (opt) pickTeam(opt.dataset.key);
+});
+$('team-toggle').addEventListener('click', () => {
+  if (combo.isOpen) return closeTeamList();
+  $('team').focus();
+  openTeamList('');
+});
+$('team-combo').addEventListener('focusout', (e) => { if (!$('team-combo').contains(e.relatedTarget)) closeTeamList(); });
 $('header').addEventListener('input', (e) => { state.header = normalize(e.target.value); update(); });
 $('accent').addEventListener('input', (e) => { state.accent = normalize(e.target.value); update(); });
 // The wheel fires "input" continuously while dragging, so the mock follows along live.
@@ -375,5 +490,6 @@ $('header-wheel').addEventListener('input', (e) => { state.header = e.target.val
 $('accent-wheel').addEventListener('input', (e) => { state.accent = e.target.value; $('accent').value = state.accent; update(); });
 $('picker').addEventListener('submit', (e) => e.preventDefault());
 new ResizeObserver(fitStage).observe($('stage'));
-chooseTeam($('team').value);
+chooseTeam(TEAM_GROUPS[0].teams[0].key);
+$('team').value = teamLabel(state.team);
 </script>
