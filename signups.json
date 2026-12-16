@@ -16,7 +16,7 @@
   {"id":"tex-renegades","league":0,"team":15},
   {"id":"atl-inferno","league":0,"team":18},
   {"id":"sea-argonauts","league":0,"team":19},
-  {"id":"mtl-patriotes","league":0,"team":20},
+  {"id":"mtl-patriotes","league":0,"team":20,"header":"#783141","accent":"#ffb514"},
   {"id":"phi-forge","league":0,"team":21},
   {"id":"cin-six","league":0,"team":22},
   {"id":"nsh-sound","league":0,"team":23},
