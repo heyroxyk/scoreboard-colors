@@ -5,7 +5,7 @@
   {"id":"tor-north-stars","league":0,"team":3},
   {"id":"man-rage","league":0,"team":4},
   {"id":"new-wolfpack","league":0,"team":5},
-  {"id":"tbb-barracuda","league":0,"team":6},
+  {"id":"tbb-barracuda","league":0,"team":6,"header":"#0099cc","accent":"#fe2784"},
   {"id":"bap-platoon","league":0,"team":7},
   {"id":"cgy-dragons","league":0,"team":8},
   {"id":"edm-blizzard","league":0,"team":9},
