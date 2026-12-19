@@ -26,7 +26,7 @@
   {"id":"met-timber","league":1,"team":2},
   {"id":"yum-malamutes","league":1,"team":5},
   {"id":"col-raptors","league":1,"team":6},
-  {"id":"det-falcons","league":1,"team":7},
+  {"id":"det-falcons","league":1,"team":7,"header":"#000000","accent":"#d02128"},
   {"id":"stl-scarecrows","league":1,"team":8},
   {"id":"car-kraken","league":1,"team":9,"header":"#cf5b00","accent":"#aa4b00"},
   {"id":"nbb-battleborn","league":1,"team":14},
