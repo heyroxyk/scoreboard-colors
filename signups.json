@@ -12,6 +12,7 @@
   {"id":"min-monarchs","league":0,"team":10},
   {"id":"wpg-aurora","league":0,"team":11},
   {"id":"sfp-pride","league":0,"team":12,"header":"#360854","accent":"#fdb927"},
+  {"id":"lap-panthers","league":0,"team":13,"header":"#006a7a","accent":"#016b7b"},
   {"id":"nol-specters","league":0,"team":14},
   {"id":"tex-renegades","league":0,"team":15},
   {"id":"atl-inferno","league":0,"team":18},
