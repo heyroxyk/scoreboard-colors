@@ -39,6 +39,8 @@
   {"id":"can-iihf","league":2,"team":5,"header":"#cd2409","accent":"#cd2409"},
   {"id":"fin-iihf","league":2,"team":7,"header":"#002f6c","accent":"#0770b0"},
   {"id":"qc-iihf","league":2,"team":8,"header":"#083df6","accent":"#0fd7ff"},
+  {"id":"swi-iihf","league":2,"team":10,"header":"#cf1900","accent":"#ffffff"},
+  {"id":"jpn-iihf","league":2,"team":12,"header":"#ffffff","accent":"#f40000"},
   {"id":"bri-wjc","league":3,"team":0,"header":"#00237d","accent":"#cf142a"},
   {"id":"usb-wjc","league":3,"team":1,"header":"#002868","accent":"#c10f32"},
   {"id":"rat-wjc","league":3,"team":2,"header":"#7a0000","accent":"#0e47ff"},
